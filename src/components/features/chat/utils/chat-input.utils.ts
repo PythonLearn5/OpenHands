@@ -32,6 +32,22 @@ export function normalizePastedFile(file: File): File {
   });
 }
 
+/**
+ * Largest base64 image payload we embed in a single outbound message. Embedded
+ * images ride the conversation WebSocket, whose server-side frame cap is 4 MiB
+ * (`MAX_FRAME_BYTES` in the agent-server session protocol); an oversized frame
+ * is dropped with `frame_too_large`, tearing the socket down. Base64 inflates
+ * raw bytes by ~4/3, so keep the cumulative payload under this budget — with
+ * headroom for the prompt text and JSON envelope — and upload anything larger
+ * as a file instead.
+ */
+const MAX_EMBEDDED_IMAGE_BASE64_BYTES = 3 * 1024 * 1024;
+
+/** Base64 output length for `bytes` of input, without materializing it. */
+function base64Length(bytes: number): number {
+  return Math.ceil(bytes / 3) * 4;
+}
+
 export function partitionImagesForUpload(
   images: File[],
   markedUploadAsFileNames: readonly string[],
@@ -39,12 +55,20 @@ export function partitionImagesForUpload(
   const marked = new Set(markedUploadAsFileNames);
   const imagesToEmbed: File[] = [];
   const imagesAsFiles: File[] = [];
+  let embeddedBytes = 0;
 
   for (const image of images) {
-    if (marked.has(image.name)) {
+    const encodedLength = base64Length(image.size);
+    // Explicitly marked images, and any image that would push the encoded
+    // payload past the embed budget, are uploaded as files instead.
+    if (
+      marked.has(image.name) ||
+      embeddedBytes + encodedLength > MAX_EMBEDDED_IMAGE_BASE64_BYTES
+    ) {
       imagesAsFiles.push(image);
     } else {
       imagesToEmbed.push(image);
+      embeddedBytes += encodedLength;
     }
   }
 

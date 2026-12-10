@@ -82,6 +82,14 @@ describe("normalizePastedFile", () => {
 });
 
 describe("partitionImagesForUpload", () => {
+  const MEBIBYTE = 1024 * 1024;
+
+  function imageWithSize(name: string, size: number): File {
+    const file = new File(["x"], name, { type: "image/png" });
+    Object.defineProperty(file, "size", { value: size });
+    return file;
+  }
+
   it("splits marked images into the file-upload bucket", () => {
     const embed = new File(["a"], "embed.png", { type: "image/png" });
     const upload = new File(["b"], "upload.png", { type: "image/png" });
@@ -104,6 +112,27 @@ describe("partitionImagesForUpload", () => {
         imagesAsFiles: [image],
       },
     );
+  });
+
+  it("uploads an image whose base64 payload would exceed the embed budget", () => {
+    const small = imageWithSize("small.png", MEBIBYTE);
+    const large = imageWithSize("large.png", 3 * MEBIBYTE);
+
+    const result = partitionImagesForUpload([small, large], []);
+
+    expect(result.imagesToEmbed).toEqual([small]);
+    expect(result.imagesAsFiles).toEqual([large]);
+  });
+
+  it("applies the embed budget cumulatively in selection order", () => {
+    const first = imageWithSize("first.png", 1.5 * MEBIBYTE);
+    const second = imageWithSize("second.png", 1.5 * MEBIBYTE);
+    const third = imageWithSize("third.png", 1.5 * MEBIBYTE);
+
+    const result = partitionImagesForUpload([first, second, third], []);
+
+    expect(result.imagesToEmbed).toEqual([first]);
+    expect(result.imagesAsFiles).toEqual([second, third]);
   });
 });
 

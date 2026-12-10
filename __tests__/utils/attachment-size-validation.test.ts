@@ -6,7 +6,7 @@ import {
 } from "#/utils/file-validation";
 
 const MEBIBYTE = 1024 * 1024;
-const THREE_MEBIBYTES = 3 * MEBIBYTE;
+const TEN_MEBIBYTES = 10 * MEBIBYTE;
 
 function fileWithSize(name: string, size: number): File {
   const file = new File([], name);
@@ -15,44 +15,44 @@ function fileWithSize(name: string, size: number): File {
 }
 
 describe("attachment size validation", () => {
-  it("accepts a file at the 3 MiB boundary and rejects one byte over it", () => {
+  it("accepts a file at the 10 MiB boundary and rejects one byte over it", () => {
     expect(
       validateIndividualFileSizes([
-        fileWithSize("at-limit.zip", THREE_MEBIBYTES),
+        fileWithSize("at-limit.zip", TEN_MEBIBYTES),
       ]),
     ).toEqual({ isValid: true });
 
     expect(
       validateIndividualFileSizes([
-        fileWithSize("over-limit.zip", THREE_MEBIBYTES + 1),
+        fileWithSize("over-limit.zip", TEN_MEBIBYTES + 1),
       ]),
     ).toEqual({
       isValid: false,
-      errorMessage: "Files exceeding 3MB are not allowed: over-limit.zip",
+      errorMessage: "Files exceeding 10MB are not allowed: over-limit.zip",
       oversizedFiles: ["over-limit.zip"],
     });
   });
 
   it("reports every oversized file by name in selection order", () => {
     const result = validateIndividualFileSizes([
-      fileWithSize("first.bin", THREE_MEBIBYTES + 1),
-      fileWithSize("allowed.bin", THREE_MEBIBYTES),
-      fileWithSize("second.bin", 4 * MEBIBYTE),
+      fileWithSize("first.bin", TEN_MEBIBYTES + 1),
+      fileWithSize("allowed.bin", TEN_MEBIBYTES),
+      fileWithSize("second.bin", 11 * MEBIBYTE),
     ]);
 
     expect(result).toEqual({
       isValid: false,
       errorMessage:
-        "Files exceeding 3MB are not allowed: first.bin, second.bin",
+        "Files exceeding 10MB are not allowed: first.bin, second.bin",
       oversizedFiles: ["first.bin", "second.bin"],
     });
   });
 
-  it("accepts new and existing files whose combined size is exactly 3 MiB", () => {
+  it("accepts new and existing files whose combined size is exactly 10 MiB", () => {
     expect(
       validateTotalFileSize(
         [fileWithSize("new.bin", MEBIBYTE)],
-        [fileWithSize("existing.bin", 2 * MEBIBYTE)],
+        [fileWithSize("existing.bin", 9 * MEBIBYTE)],
       ),
     ).toEqual({ isValid: true });
   });
@@ -61,49 +61,49 @@ describe("attachment size validation", () => {
     expect(
       validateTotalFileSize(
         [fileWithSize("new.bin", MEBIBYTE + 1)],
-        [fileWithSize("existing.bin", 2 * MEBIBYTE)],
+        [fileWithSize("existing.bin", 9 * MEBIBYTE)],
       ),
     ).toEqual({
       isValid: false,
       errorMessage:
-        "Total file size would be 3.0MB, exceeding the 3MB limit. Please select fewer or smaller files.",
+        "Total file size would be 10.0MB, exceeding the 10MB limit. Please select fewer or smaller files.",
     });
   });
 
   it("formats an oversized aggregate to one decimal place", () => {
     expect(
       validateTotalFileSize(
-        [fileWithSize("new.bin", 2 * MEBIBYTE)],
-        [fileWithSize("existing.bin", 1.25 * MEBIBYTE)],
+        [fileWithSize("new.bin", 6 * MEBIBYTE)],
+        [fileWithSize("existing.bin", 4.5 * MEBIBYTE)],
       ),
     ).toEqual({
       isValid: false,
       errorMessage:
-        "Total file size would be 3.3MB, exceeding the 3MB limit. Please select fewer or smaller files.",
+        "Total file size would be 10.5MB, exceeding the 10MB limit. Please select fewer or smaller files.",
     });
   });
 
   it("uses an empty existing-file list when none is provided", () => {
     expect(
       validateTotalFileSize([
-        fileWithSize("new.bin", THREE_MEBIBYTES + MEBIBYTE),
+        fileWithSize("new.bin", TEN_MEBIBYTES + MEBIBYTE),
       ]),
     ).toEqual({
       isValid: false,
       errorMessage:
-        "Total file size would be 4.0MB, exceeding the 3MB limit. Please select fewer or smaller files.",
+        "Total file size would be 11.0MB, exceeding the 10MB limit. Please select fewer or smaller files.",
     });
   });
 
   it("returns the individual-file error before the aggregate-size error", () => {
     expect(
       validateFiles(
-        [fileWithSize("too-large.bin", THREE_MEBIBYTES + 1)],
+        [fileWithSize("too-large.bin", TEN_MEBIBYTES + 1)],
         [fileWithSize("existing.bin", MEBIBYTE)],
       ),
     ).toEqual({
       isValid: false,
-      errorMessage: "Files exceeding 3MB are not allowed: too-large.bin",
+      errorMessage: "Files exceeding 10MB are not allowed: too-large.bin",
       oversizedFiles: ["too-large.bin"],
     });
   });
@@ -111,13 +111,13 @@ describe("attachment size validation", () => {
   it("checks the aggregate after every new file passes individually", () => {
     expect(
       validateFiles([
-        fileWithSize("first.bin", 2 * MEBIBYTE),
-        fileWithSize("second.bin", 2 * MEBIBYTE),
+        fileWithSize("first.bin", 6 * MEBIBYTE),
+        fileWithSize("second.bin", 6 * MEBIBYTE),
       ]),
     ).toEqual({
       isValid: false,
       errorMessage:
-        "Total file size would be 4.0MB, exceeding the 3MB limit. Please select fewer or smaller files.",
+        "Total file size would be 12.0MB, exceeding the 10MB limit. Please select fewer or smaller files.",
     });
   });
 
@@ -125,7 +125,7 @@ describe("attachment size validation", () => {
     expect(
       validateFiles(
         [fileWithSize("new.bin", MEBIBYTE)],
-        [fileWithSize("existing.bin", 2 * MEBIBYTE)],
+        [fileWithSize("existing.bin", 9 * MEBIBYTE)],
       ),
     ).toEqual({ isValid: true });
   });
