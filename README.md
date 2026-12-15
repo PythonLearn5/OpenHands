@@ -231,6 +231,65 @@ Agent Canvas is part of a multi-repository OpenHands system. Changes should go t
 
 The Agent Server API is implemented by the SDK and consumed through the TypeScript client by Agent Canvas. The automation service decides when work runs and dispatches conversations to the Agent Server/SDK, which decides what runs. See [`AGENTS.md`](./AGENTS.md) for contributor-specific boundaries and the required custom code-review guide.
 
+## Server Deployment
+
+Deploy Agent Canvas on a server so other machines can reach it. The examples
+below use `192.168.15.110` — replace it with your server's address.
+
+**Prerequisites** on the server: [Node.js](https://nodejs.org/) 24 or later
+and `uv`.
+
+**1. Install**
+
+```sh
+# Published package
+npm install -g @openhands/agent-canvas
+
+# Or from source
+git clone https://github.com/OpenHands/OpenHands.git
+cd OpenHands
+npm ci
+```
+
+**2. Bind to all interfaces and choose an API key**
+
+The default listener binds `127.0.0.1` only, so other machines cannot reach it —
+bind `0.0.0.0` instead. The session key is then **not** injected into the
+frontend (same screen as `--public`), so users paste it in the UI on first load.
+Pick one way to get that key:
+
+```sh
+# A. Let the launcher generate and persist the key, then read it back
+agent-canvas --host 0.0.0.0 --port 5174
+cat ~/.openhands/agent-canvas/api-key.txt   # paste this value in the UI
+
+# B. Pin your own key through the service config (stable across restarts)
+export LOCAL_BACKEND_API_KEY=$(openssl rand -base64 32)
+agent-canvas --host 0.0.0.0 --port 5174
+```
+
+From a source checkout, `npm run build` once, then start with
+`node bin/agent-canvas.mjs --host 0.0.0.0 --port 5174`.
+
+> `export` only lasts for the current shell. For a long-running server, put
+> `LOCAL_BACKEND_API_KEY=...` in the service definition (e.g. a systemd
+> `Environment=` line) or a `.env` file, or use option A and read the persisted
+> key. An explicit `LOCAL_BACKEND_API_KEY` always takes precedence over the
+> persisted file; deleting `api-key.txt` rotates a generated key.
+
+**3. Open the port and the UI**
+
+Open the ingress port (`5174` in this example; default `8000`), then browse to
+the server from any machine on the network:
+
+```sh
+sudo ufw allow 5174/tcp
+```
+
+Open [http://192.168.15.110:5174](http://192.168.15.110:5174) and paste the API
+key. For an internet-facing deploy, add TLS and hardening per the
+[self-hosting guide](./docs/SELF_HOSTING.md).
+
 ## More documentation
 
 - [Documentation index](./docs/README.md)
