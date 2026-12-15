@@ -241,45 +241,42 @@ below use `192.168.15.110` — replace it with your server's address.
 **Prerequisites** on the server: [Node.js](https://nodejs.org/) 24 or later
 and `uv`.
 
-**1. Install**
+**1. Install and build**
 
 ```sh
-# Published package
-npm install -g @openhands/agent-canvas
-
-# Or from source
 git clone https://github.com/OpenHands/OpenHands.git
 cd OpenHands
 npm ci
+npm run build
 ```
 
-**2. Bind to all interfaces and choose an API key**
+**2. Start with the startup script**
 
-The default listener binds `127.0.0.1` only, so other machines cannot reach it —
-bind `0.0.0.0` instead. The session key is then **not** injected into the
-frontend (same screen as `--public`), so users paste it in the UI on first load.
-Pick one way to get that key:
+[`scripts/start-agent-canvas.sh`](./scripts/start-agent-canvas.sh) launches the
+stack detached and binds all interfaces by default (`--host 0.0.0.0 --port 5174`).
+Because the listener is not loopback, the session key is **not** injected into
+the frontend, so users paste it in the UI on first load:
 
 ```sh
-# A. Let the launcher generate and persist the key, then read it back
-agent-canvas --host 0.0.0.0 --port 5174
-cat ~/.openhands/agent-canvas/api-key.txt   # paste this value in the UI
+./scripts/start-agent-canvas.sh
 
-# B. Pin your own key through the service config (stable across restarts)
-export LOCAL_BACKEND_API_KEY=$(openssl rand -base64 32)
-agent-canvas --host 0.0.0.0 --port 5174
+# Override host/port, or pin your own stable key:
+OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/start-agent-canvas.sh
+LOCAL_BACKEND_API_KEY=$(openssl rand -base64 32) ./scripts/start-agent-canvas.sh
 ```
 
-From a source checkout, `npm run build` once, then start with
-`node bin/agent-canvas.mjs --host 0.0.0.0 --port 5174`.
+Logs are written to `~/.openhands/agent-canvas/agent-canvas.log`; stop the stack
+with [`scripts/stop-agent-canvas.sh`](./scripts/stop-agent-canvas.sh).
 
-> `export` only lasts for the current shell. For a long-running server, put
-> `LOCAL_BACKEND_API_KEY=...` in the service definition (e.g. a systemd
-> `Environment=` line) or a `.env` file, or use option A and read the persisted
-> key. An explicit `LOCAL_BACKEND_API_KEY` always takes precedence over the
-> persisted file; deleting `api-key.txt` rotates a generated key.
+**3. Read the key and open the UI**
 
-**3. Open the port and the UI**
+Keys are stored under `$HOME/.openhands/agent-canvas/` (as `root`:
+`/root/.openhands/agent-canvas/`):
+
+```sh
+cat ~/.openhands/agent-canvas/api-key.txt                 # /root/.openhands/agent-canvas/api-key.txt
+cat ~/.openhands/agent-canvas/automation-kv-secret.txt    # /root/.openhands/agent-canvas/automation-kv-secret.txt
+```
 
 Open the ingress port (`5174` in this example; default `8000`), then browse to
 the server from any machine on the network:
@@ -289,7 +286,9 @@ sudo ufw allow 5174/tcp
 ```
 
 Open [http://192.168.15.110:5174](http://192.168.15.110:5174) and paste the API
-key. For an internet-facing deploy, add TLS and hardening per the
+key. An explicit `LOCAL_BACKEND_API_KEY` takes precedence over the persisted
+file; deleting `api-key.txt` rotates a generated key. For an internet-facing
+deploy, add TLS and hardening per the
 [self-hosting guide](./docs/SELF_HOSTING.md).
 
 ## More documentation
