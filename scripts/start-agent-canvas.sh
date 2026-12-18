@@ -7,6 +7,11 @@
 #   ./scripts/start-agent-canvas.sh                 # --host 0.0.0.0 --port 5174
 #   OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/start-agent-canvas.sh
 #   LOCAL_BACKEND_API_KEY=... ./scripts/start-agent-canvas.sh
+#   OH_START_ALLOW_LAN_SESSION_KEY=1 ./scripts/start-agent-canvas.sh
+#     Opt in to injecting the session key even on a non-loopback bind, so the
+#     browser never shows the API key entry screen. Only do this when the port
+#     is already protected (VPN / firewall / loopback-published reverse proxy):
+#     the key ends up in the HTML served to anyone who can reach it.
 #
 # Logs:     $STATE_DIR/agent-canvas.log   (follow with: tail -f)
 # PID file: $STATE_DIR/agent-canvas.pid
@@ -18,6 +23,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 HOST="${OH_START_HOST:-0.0.0.0}"
 PORT="${OH_START_PORT:-5174}"
+LAN_SESSION_KEY_ARGS=()
+if [ -n "${OH_START_ALLOW_LAN_SESSION_KEY:-}" ]; then
+  LAN_SESSION_KEY_ARGS=(--allow-lan-session-key)
+fi
 STATE_DIR="${OH_CANVAS_SAFE_STATE_DIR:-$HOME/.openhands/agent-canvas}"
 PID_FILE="${OH_START_PID_FILE:-$STATE_DIR/agent-canvas.pid}"
 LOG_FILE="${OH_START_LOG_FILE:-$STATE_DIR/agent-canvas.log}"
@@ -46,6 +55,7 @@ fi
 # Launch detached; $! is the node launcher pid.
 cd "$ROOT_DIR"
 nohup node bin/agent-canvas.mjs --host "$HOST" --port "$PORT" \
+  ${LAN_SESSION_KEY_ARGS[@]+"${LAN_SESSION_KEY_ARGS[@]}"} \
   >"$LOG_FILE" 2>&1 </dev/null &
 pid=$!
 echo "$pid" >"$PID_FILE"
@@ -75,9 +85,15 @@ else
   log "Not listening on ${PORT} yet — it may still be starting. Follow: tail -f $LOG_FILE"
 fi
 
-# Show where the API key lives.
-if [ -f "$STATE_DIR/api-key.txt" ]; then
-  log "API key: $(cat "$STATE_DIR/api-key.txt")"
-elif [ -n "${LOCAL_BACKEND_API_KEY:-}" ]; then
+# Show which API key is in effect. LOCAL_BACKEND_API_KEY wins over the
+# persisted file, so report it first -- printing api-key.txt here would name a
+# key the running stack is not using.
+if [ -n "${LOCAL_BACKEND_API_KEY:-}" ]; then
   log "API key: from LOCAL_BACKEND_API_KEY"
+elif [ -f "$STATE_DIR/api-key.txt" ]; then
+  log "API key: $(cat "$STATE_DIR/api-key.txt")"
+fi
+
+if [ -n "${OH_START_ALLOW_LAN_SESSION_KEY:-}" ]; then
+  log "Session key injected into HTML (LAN opt-in) -- keep this port private."
 fi

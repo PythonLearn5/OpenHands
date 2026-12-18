@@ -133,6 +133,54 @@ describe("vite app build", () => {
       ]),
     );
   });
+
+  it("groups the cyclic PlayCanvas modules ahead of size-based vendor splitting", async () => {
+    const config = await viteConfig({ mode: "production", command: "build" });
+    const groups = (
+      config as {
+        build?: {
+          rolldownOptions?: {
+            output?: {
+              codeSplitting?: {
+                groups?: Array<{
+                  name?: string;
+                  test?: RegExp;
+                  maxSize?: number;
+                }>;
+              };
+            };
+          };
+        };
+      }
+    ).build?.rolldownOptions?.output?.codeSplitting?.groups;
+
+    // A size-split slice boundary inside this graph leaves a `new` site pointing
+    // at a class whose slice has not evaluated yet ("E is not a constructor"
+    // when the files tab mounts a 3D model), so the whole subtree must land in
+    // one group that does not carry a maxSize.
+    const playcanvasModules = [
+      "node_modules/playcanvas/build/playcanvas.mjs",
+      "node_modules/playcanvas/scripts/esm/camera-controls.mjs",
+      "node_modules/@playcanvas/react/dist/index.js",
+      "node_modules/@playcanvas/react/dist/components/script.js",
+    ];
+
+    for (const path of playcanvasModules) {
+      const group = groups?.find((candidate) => candidate.test?.test(path));
+      expect(group?.name).toBeTruthy();
+      expect(group?.maxSize).toBeUndefined();
+    }
+
+    const firstSizeSplitGroup = groups?.findIndex(
+      (group) => group.maxSize !== undefined,
+    );
+    const playcanvasGroup = groups?.find((group) =>
+      group.test?.test("node_modules/playcanvas/build/playcanvas.mjs"),
+    );
+    expect(groups?.indexOf(playcanvasGroup!)).toBeLessThan(
+      firstSizeSplitGroup ?? -1,
+    );
+  });
 });
 
 describe("vite library build", () => {

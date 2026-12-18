@@ -95,6 +95,19 @@ const appBuildConfig = {
             test: /node_modules[\\/](react-syntax-highlighter[\\/]|refractor[\\/]|lowlight[\\/]|highlight\.js[\\/]|hastscript[\\/]|(hast|mdast|unist|micromark|remark|rehype)[^\\/]*[\\/]|unified[\\/]|vfile[^\\/]*[\\/]|property-information[\\/]|(comma|space)-separated-tokens[\\/]|character-entities[^\\/]*[\\/]|(parse|stringify)-entities[\\/]|decode-named-character-reference[\\/]|bail[\\/]|trough[\\/]|is-plain-obj[\\/]|zwitch[\\/]|longest-streak[\\/]|ccount[\\/]|escape-string-regexp[\\/]|markdown-table[\\/]|devlop[\\/])/,
           },
           {
+            // Keep the PlayCanvas engine together with its React bindings and
+            // the ESM script pack (camera-controls / grid / procedural-sky) in
+            // one un-size-split chunk. Same failure mode as vendor-styling and
+            // vendor-markdown above: playcanvas ships >1 MB of interdependent
+            // modules, so the generic size-split vendor group slices them across
+            // chunk boundaries and the model viewer's `new App()` / `<Script>`
+            // class reference evaluates before its defining slice is
+            // initialized, throwing "TypeError: E is not a constructor" the
+            // moment the files tab opens a 3D artifact.
+            name: "vendor-playcanvas",
+            test: /node_modules[\\/](playcanvas[\\/]|@playcanvas[\\/])/,
+          },
+          {
             name: "vendor",
             test: /node_modules[\\/]/,
             maxSize: APP_CHUNK_MAX_BYTES,

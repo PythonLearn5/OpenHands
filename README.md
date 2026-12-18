@@ -263,7 +263,17 @@ the frontend, so users paste it in the UI on first load:
 # Override host/port, or pin your own stable key:
 OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/start-agent-canvas.sh
 LOCAL_BACKEND_API_KEY=$(openssl rand -base64 32) ./scripts/start-agent-canvas.sh
+
+# Skip the API key entry screen on a non-loopback bind (only behind a VPN,
+# firewall, or a reverse proxy that does not expose the port directly):
+OH_START_ALLOW_LAN_SESSION_KEY=1 ./scripts/start-agent-canvas.sh
+OH_START_ALLOW_LAN_SESSION_KEY=1 LOCAL_BACKEND_API_KEY='Q6aZB2nNCzVCTGK+tWm+h9hpfckZNxF2b0GtawjD0Fg='   bash scripts/start-agent-canvas.sh
 ```
+
+Reuse one pinned `LOCAL_BACKEND_API_KEY` value across restarts instead of
+generating a new one each time; a fresh key invalidates the copy the browser
+saved, so users get the entry screen again. When it is unset, the launcher
+generates one key and persists it to `~/.openhands/agent-canvas/api-key.txt`.
 
 Logs are written to `~/.openhands/agent-canvas/agent-canvas.log`; stop the stack
 with [`scripts/stop-agent-canvas.sh`](./scripts/stop-agent-canvas.sh).
