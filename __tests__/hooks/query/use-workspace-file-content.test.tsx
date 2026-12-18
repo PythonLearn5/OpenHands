@@ -203,6 +203,7 @@ describe("useWorkspaceFileContent", () => {
     ["scene.gltf", "model/gltf+json"],
     ["part.step", "model/step"],
     ["part.stp", "model/step"],
+    ["part.3mf", "model/3mf"],
   ])(
     "does not fetch 3D model bytes — %s staticUrl is rendered directly",
     async (path, mimeType) => {

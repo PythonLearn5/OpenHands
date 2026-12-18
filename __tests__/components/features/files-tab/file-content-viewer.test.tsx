@@ -142,18 +142,24 @@ describe("FileContentViewer", () => {
     },
   );
 
-  it("routes a 3D model file to the PlayCanvas viewer using its static URL", async () => {
-    // Arrange: a .stl path is classified as `model`, a kind served straight
-    // from the workspace static URL without reading its bytes here.
+  it.each([
+    ["meshes/part.stl", "part.stl"],
+    ["meshes/print.3mf", "print.3mf"],
+  ])(
+    "routes a 3D model file to the PlayCanvas viewer using its static URL",
+    async (path, fileName) => {
+      // Arrange: model extensions are served straight from the workspace
+      // static URL without reading their bytes here.
 
-    // Act
-    renderViewer("meshes/part.stl");
+      // Act
+      renderViewer(path);
 
-    // Assert: the lazy viewer receives the static URL and no byte fetch ran.
-    const viewer = await screen.findByTestId("playcanvas-model-viewer");
-    expect(viewer.getAttribute("data-url")).toContain("part.stl");
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      // Assert: the lazy viewer receives the static URL and no byte fetch ran.
+      const viewer = await screen.findByTestId("playcanvas-model-viewer");
+      expect(viewer.getAttribute("data-url")).toContain(fileName);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps alert prose descendants readable without recoloring ordinary Markdown or links", async () => {
     // Use the real file hook, viewer, prose wrapper and Markdown components.

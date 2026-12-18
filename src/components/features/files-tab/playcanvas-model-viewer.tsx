@@ -1,7 +1,7 @@
 /**
  * PlayCanvas build of the 3D model preview with an overlay toolbar: standard
  * views, reset, lighting presets, wireframe, auto-rotate, an X/Y/Z section
- * (clipping) plane and fullscreen. STL, STEP/STP and glTF/GLB are supported.
+ * (clipping) plane and fullscreen. STL, 3MF, STEP/STP and glTF/GLB are supported.
  *
  * Everything format- and geometry-specific is decoded by `./playcanvas-model-utils`
  * (pure, no engine import); this module owns the PlayCanvas objects the decoded
@@ -65,6 +65,7 @@ import {
   detectModelFormat,
   occtMeshesToGeometry,
   orbitCameraPosition,
+  parse3mf,
   parseStl,
   raySphereDistance,
 } from "./playcanvas-model-utils";
@@ -79,8 +80,8 @@ import type {
 
 interface ModelViewerProps {
   /**
-   * Model URL. STL, glTF/GLB and STEP/STP are supported. Empty disables the
-   * viewer.
+   * Model URL. STL, 3MF, glTF/GLB and STEP/STP are supported. Empty disables
+   * the viewer.
    */
   url?: string;
   /** Caller-owned sizing; defaults to fill the parent. */
@@ -519,10 +520,14 @@ function ModelContent({
     } else {
       void (async () => {
         try {
-          const geometries =
-            format === "stl"
-              ? [parseStl(await readModelBytes(url))]
-              : occtMeshesToGeometry(await tessellateStep(url));
+          let geometries: MeshGeometry[];
+          if (format === "stl") {
+            geometries = [parseStl(await readModelBytes(url))];
+          } else if (format === "3mf") {
+            geometries = await parse3mf(await readModelBytes(url));
+          } else {
+            geometries = occtMeshesToGeometry(await tessellateStep(url));
+          }
           if (cancelled) return;
           dispose = attachGeometry(app.graphicsDevice, entity, geometries, {
             color,
@@ -833,7 +838,7 @@ function ToolbarButton({
 /**
  * Self-contained 3D model preview with an overlay toolbar: standard views,
  * reset, lighting presets, wireframe, auto-rotate, an X/Y/Z section (clipping)
- * plane and fullscreen. STL, STEP/STP and glTF/GLB are supported; state resets
+ * plane and fullscreen. STL, 3MF, STEP/STP and glTF/GLB are supported; state resets
  * whenever the URL changes so a re-generated model is shown fresh.
  */
 export function ModelViewer({

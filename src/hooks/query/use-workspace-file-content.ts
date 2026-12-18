@@ -28,9 +28,10 @@ const PDF_EXTENSIONS = new Set(["pdf"]);
 
 // 3D model formats rendered by the model viewer. Like images/PDFs, the bytes
 // are served straight from `staticUrl` (no fetch here) — the viewer's PlayCanvas
-// loaders (STL/GLB) read the URL directly, and its STEP path fetches the same
-// URL and tessellates it with the OpenCascade WASM.
-const MODEL_EXTENSIONS = new Set(["stl", "glb", "gltf", "step", "stp"]);
+// loaders (STL/GLB) read the URL directly, its STEP path fetches the same URL and
+// tessellates it with the OpenCascade WASM, and its 3MF path fetches the URL and
+// unpacks the package in the browser.
+const MODEL_EXTENSIONS = new Set(["stl", "glb", "gltf", "step", "stp", "3mf"]);
 
 export type WorkspaceFileKind = "text" | "image" | "pdf" | "model" | "binary";
 
@@ -103,6 +104,8 @@ function guessMimeType(path: string): string {
     case "step":
     case "stp":
       return "model/step";
+    case "3mf":
+      return "model/3mf";
     default:
       return "text/plain";
   }
