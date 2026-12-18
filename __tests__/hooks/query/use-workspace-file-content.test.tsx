@@ -197,6 +197,32 @@ describe("useWorkspaceFileContent", () => {
     });
   });
 
+  it.each([
+    ["part.stl", "model/stl"],
+    ["scene.glb", "model/gltf-binary"],
+    ["scene.gltf", "model/gltf+json"],
+    ["part.step", "model/step"],
+    ["part.stp", "model/step"],
+  ])(
+    "does not fetch 3D model bytes — %s staticUrl is rendered directly",
+    async (path, mimeType) => {
+      const { result } = renderHook(() => useWorkspaceFileContent(path), {
+        wrapper: makeWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.current.data).toEqual({
+        path,
+        kind: "model",
+        text: null,
+        staticUrl: `${BASE_URL}${path}`,
+        mimeType,
+      });
+    },
+  );
+
   it("flips text → binary when the fetched bytes contain a NUL", async () => {
     const binary = new Uint8Array([0x01, 0x00, 0x02]).buffer;
     fetchMock.mockResolvedValue({

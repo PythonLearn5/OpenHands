@@ -54,6 +54,16 @@ vi.mock("#/api/runtime-service/agent-server-runtime-service", () => ({
   default: { downloadFile: vi.fn() },
 }));
 
+// The 3D branch lazy-loads the PlayCanvas renderer, which needs a WebGL canvas
+// jsdom does not provide. Stub the viewer so the test can assert the routing
+// contract (a model file is handed to the viewer with its static URL) without
+// booting the engine.
+vi.mock("#/components/features/files-tab/playcanvas-model-viewer", () => ({
+  ModelViewer: ({ url }: { url?: string }) => (
+    <div data-testid="playcanvas-model-viewer" data-url={url} />
+  ),
+}));
+
 const fetchMock = vi.fn();
 
 const BASE_URL =
@@ -131,6 +141,19 @@ describe("FileContentViewer", () => {
       ).toBeInTheDocument();
     },
   );
+
+  it("routes a 3D model file to the PlayCanvas viewer using its static URL", async () => {
+    // Arrange: a .stl path is classified as `model`, a kind served straight
+    // from the workspace static URL without reading its bytes here.
+
+    // Act
+    renderViewer("meshes/part.stl");
+
+    // Assert: the lazy viewer receives the static URL and no byte fetch ran.
+    const viewer = await screen.findByTestId("playcanvas-model-viewer");
+    expect(viewer.getAttribute("data-url")).toContain("part.stl");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it("keeps alert prose descendants readable without recoloring ordinary Markdown or links", async () => {
     // Use the real file hook, viewer, prose wrapper and Markdown components.

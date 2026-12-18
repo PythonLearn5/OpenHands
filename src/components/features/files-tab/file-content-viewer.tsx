@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 
 import { I18nKey } from "#/i18n/declaration";
@@ -13,6 +14,14 @@ import { COLOR_THEMES } from "#/themes/color-themes";
 import { cn } from "#/utils/utils";
 import { HighlightedSourceView } from "./highlighted-source-view";
 import type { ViewMode } from "./view-mode";
+
+// Heavier PlayCanvas bundle stays out of the eager conversation route graph;
+// it only loads when a 3D model file is actually opened.
+const ModelViewer = lazy(() =>
+  import("./playcanvas-model-viewer").then((module) => ({
+    default: module.ModelViewer,
+  })),
+);
 
 interface FileContentViewerProps {
   path: string;
@@ -127,7 +136,21 @@ export function FileContentViewer({ path, viewMode }: FileContentViewerProps) {
     return <UnpreviewableFallback path={path} />;
   }
 
-  // ----- Rich mode: render HTML, markdown, images, PDFs from staticUrl. ----
+  // ----- Rich mode: render HTML, markdown, images, PDFs and 3D models. ----
+  if (kind === "model") {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex h-full w-full items-center justify-center text-sm text-muted">
+            {t(I18nKey.FILES$LOADING_FILES)}
+          </div>
+        }
+      >
+        <ModelViewer url={bustedStaticUrl} />
+      </Suspense>
+    );
+  }
+
   if (kind === "image") {
     return (
       <div

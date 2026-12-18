@@ -26,7 +26,13 @@ const IMAGE_EXTENSIONS = new Set([
 
 const PDF_EXTENSIONS = new Set(["pdf"]);
 
-export type WorkspaceFileKind = "text" | "image" | "pdf" | "binary";
+// 3D model formats rendered by the model viewer. Like images/PDFs, the bytes
+// are served straight from `staticUrl` (no fetch here) — the viewer's PlayCanvas
+// loaders (STL/GLB) read the URL directly, and its STEP path fetches the same
+// URL and tessellates it with the OpenCascade WASM.
+const MODEL_EXTENSIONS = new Set(["stl", "glb", "gltf", "step", "stp"]);
+
+export type WorkspaceFileKind = "text" | "image" | "pdf" | "model" | "binary";
 
 export interface WorkspaceFileContent {
   path: string;
@@ -88,6 +94,15 @@ function guessMimeType(path: string): string {
       return "image/avif";
     case "pdf":
       return "application/pdf";
+    case "stl":
+      return "model/stl";
+    case "glb":
+      return "model/gltf-binary";
+    case "gltf":
+      return "model/gltf+json";
+    case "step":
+    case "stp":
+      return "model/step";
     default:
       return "text/plain";
   }
@@ -97,6 +112,7 @@ function classifyKind(path: string): WorkspaceFileKind {
   const ext = getExtension(path);
   if (IMAGE_EXTENSIONS.has(ext)) return "image";
   if (PDF_EXTENSIONS.has(ext)) return "pdf";
+  if (MODEL_EXTENSIONS.has(ext)) return "model";
   // Everything else is treated as text and decoded; if decoding produces
   // null bytes we fall back to "binary" downstream.
   return "text";

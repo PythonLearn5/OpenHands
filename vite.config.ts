@@ -439,6 +439,19 @@ export default defineConfig(({ command, mode }) => {
         "react-syntax-highlighter/dist/esm/languages/prism/tsx",
         "react-syntax-highlighter/dist/esm/languages/prism/typescript",
         "react-syntax-highlighter/dist/esm/languages/prism/yaml",
+        // OpenCascade WASM glue that tessellates STEP models for the 3D
+        // preview. With ``noDiscovery: true`` above, every runtime entry must
+        // be listed or Vite serves the raw file to the browser.
+        "occt-import-js",
+        // PlayCanvas preview stack (engine + React renderer). Loaded only by the
+        // lazy PlayCanvas model viewer; the ``@playcanvas/react`` subpaths are
+        // separate export entries and each must be pre-bundled.
+        "playcanvas",
+        "@playcanvas/react",
+        "@playcanvas/react/components",
+        "@playcanvas/react/hooks",
+        "@playcanvas/react/scripts",
+        "@playcanvas/react/utils",
       ],
     },
     server: {
