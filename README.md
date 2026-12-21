@@ -252,22 +252,22 @@ npm run build
 
 **2. Start with the startup script**
 
-[`scripts/start-agent-canvas.sh`](./scripts/start-agent-canvas.sh) launches the
+[`scripts/agent-canvas-start.sh`](./scripts/agent-canvas-start.sh) launches the
 stack detached and binds all interfaces by default (`--host 0.0.0.0 --port 5174`).
 Because the listener is not loopback, the session key is **not** injected into
 the frontend, so users paste it in the UI on first load:
 
 ```sh
-./scripts/start-agent-canvas.sh
+./scripts/agent-canvas-start.sh
 
 # Override host/port, or pin your own stable key:
-OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/start-agent-canvas.sh
-LOCAL_BACKEND_API_KEY=$(openssl rand -base64 32) ./scripts/start-agent-canvas.sh
+OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/agent-canvas-start.sh
+LOCAL_BACKEND_API_KEY=$(openssl rand -base64 32) ./scripts/agent-canvas-start.sh
 
 # Skip the API key entry screen on a non-loopback bind (only behind a VPN,
 # firewall, or a reverse proxy that does not expose the port directly):
-OH_START_ALLOW_LAN_SESSION_KEY=1 ./scripts/start-agent-canvas.sh
-OH_START_ALLOW_LAN_SESSION_KEY=1 LOCAL_BACKEND_API_KEY='Q6aZB2nNCzVCTGK+tWm+h9hpfckZNxF2b0GtawjD0Fg='   bash scripts/start-agent-canvas.sh
+OH_START_ALLOW_LAN_SESSION_KEY=1 ./scripts/agent-canvas-start.sh
+OH_START_ALLOW_LAN_SESSION_KEY=1 LOCAL_BACKEND_API_KEY='Q6aZB2nNCzVCTGK+tWm+h9hpfckZNxF2b0GtawjD0Fg='   bash scripts/agent-canvas-start.sh
 ```
 
 Reuse one pinned `LOCAL_BACKEND_API_KEY` value across restarts instead of
@@ -276,7 +276,18 @@ saved, so users get the entry screen again. When it is unset, the launcher
 generates one key and persists it to `~/.openhands/agent-canvas/api-key.txt`.
 
 Logs are written to `~/.openhands/agent-canvas/agent-canvas.log`; stop the stack
-with [`scripts/stop-agent-canvas.sh`](./scripts/stop-agent-canvas.sh).
+with [`scripts/agent-canvas-stop.sh`](./scripts/agent-canvas-stop.sh).
+
+On Windows, use the PowerShell equivalents
+[`scripts/agent-canvas-start.ps1`](./scripts/agent-canvas-start.ps1) and
+[`scripts/agent-canvas-stop.ps1`](./scripts/agent-canvas-stop.ps1). They take the
+same environment variables; stderr is logged to a separate
+`agent-canvas.log.err.log` because `Start-Process` cannot merge the two streams.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\agent-canvas-start.ps1
+$env:OH_STOP_PORTS = "8000 18000 18001"; .\scripts\agent-canvas-stop.ps1
+```
 
 **3. Read the key and open the UI**
 

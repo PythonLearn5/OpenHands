@@ -11,8 +11,8 @@
 # fallback for orphaned children.
 #
 # Usage:
-#   ./scripts/stop-agent-canvas.sh
-#   OH_STOP_PORTS="8000 18000 18001" ./scripts/stop-agent-canvas.sh
+#   ./scripts/agent-canvas-stop.sh
+#   OH_STOP_PORTS="8000 18000 18001" ./scripts/agent-canvas-stop.sh
 #
 set -euo pipefail
 

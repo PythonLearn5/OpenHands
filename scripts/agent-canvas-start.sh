@@ -4,10 +4,10 @@
 # shell), for a source checkout built with `npm run build`.
 #
 # Usage:
-#   ./scripts/start-agent-canvas.sh                 # --host 0.0.0.0 --port 5174
-#   OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/start-agent-canvas.sh
-#   LOCAL_BACKEND_API_KEY=... ./scripts/start-agent-canvas.sh
-#   OH_START_ALLOW_LAN_SESSION_KEY=1 ./scripts/start-agent-canvas.sh
+#   ./scripts/agent-canvas-start.sh                 # --host 0.0.0.0 --port 5174
+#   OH_START_HOST=0.0.0.0 OH_START_PORT=8000 ./scripts/agent-canvas-start.sh
+#   LOCAL_BACKEND_API_KEY=... ./scripts/agent-canvas-start.sh
+#   OH_START_ALLOW_LAN_SESSION_KEY=1 ./scripts/agent-canvas-start.sh
 #     Opt in to injecting the session key even on a non-loopback bind, so the
 #     browser never shows the API key entry screen. Only do this when the port
 #     is already protected (VPN / firewall / loopback-published reverse proxy):
@@ -15,7 +15,7 @@
 #
 # Logs:     $STATE_DIR/agent-canvas.log   (follow with: tail -f)
 # PID file: $STATE_DIR/agent-canvas.pid
-# Stop it:  ./scripts/stop-agent-canvas.sh
+# Stop it:  ./scripts/agent-canvas-stop.sh
 #
 set -euo pipefail
 
@@ -40,7 +40,7 @@ mkdir -p "$STATE_DIR"
 if [ -f "$PID_FILE" ]; then
   old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
   if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
-    log "Already running (pid $old_pid). Stop it first: ./scripts/stop-agent-canvas.sh"
+    log "Already running (pid $old_pid). Stop it first: ./scripts/agent-canvas-stop.sh"
     exit 1
   fi
   rm -f "$PID_FILE"
