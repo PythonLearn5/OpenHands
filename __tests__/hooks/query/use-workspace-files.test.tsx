@@ -145,7 +145,7 @@ describe("useWorkspaceFiles — local backend", () => {
 
     await waitFor(() => expect(result.current.data).toEqual(["src/index.ts"]));
     const command = executeCommandSpy.mock.calls[0][2] as string;
-    expect(command).toMatch(/^dir \/b \/s/);
+    expect(command).toMatch(/^chcp 65001>nul & dir \/b \/s/);
     expect(command).not.toMatch(/head|\/dev\/null/);
     userAgent.mockRestore();
   });

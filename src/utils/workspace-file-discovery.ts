@@ -127,7 +127,19 @@ export function buildWindowsWorkspaceFileListCommand(
   const filter = excludes.length
     ? ` | findstr /v /i /l ${excludes.join(" ")}`
     : "";
-  return `dir /b /s /a:-d 2>nul${filter} | sort /M 65536`;
+  // Switch the cmd console to UTF-8 before `dir` runs. A zh-CN (or other
+  // non-UTF-8) Windows console defaults to code page 936 (GBK), so `dir`
+  // emits GBK bytes for non-ASCII names. The agent-server returns `stdout`
+  // decoded as UTF-8, and those bytes become U+FFFD replacement characters —
+  // the file renders as `◆◆◆name.png` and its preview URL 404s because the
+  // mangled name no longer matches the file on disk. `chcp 65001` makes the
+  // whole pipeline emit UTF-8 so the bytes round-trip; the ASCII findstr
+  // patterns still match because UTF-8 is ASCII-preserving.
+  // Do not pipe the output through `sort.exe`: even under code page 65001 it
+  // corrupts multi-byte characters (it drops trailing bytes such as the 0x8D
+  // of 词, U+8BCD), which reproduces the same mangled names. Ordering is
+  // applied deterministically in `parseWindowsWorkspaceFileList` instead.
+  return `chcp 65001>nul & dir /b /s /a:-d 2>nul${filter}`;
 }
 
 export function parseWindowsWorkspaceFileList(
@@ -152,6 +164,9 @@ export function parseWindowsWorkspaceFileList(
     .filter((line) => {
       const dirs = line.toLowerCase().split("/").slice(0, -1);
       return !dirs.some((dir) => excluded.includes(dir));
-    });
+    })
+    // The pipeline cannot sort safely: `sort.exe` corrupts UTF-8 under
+    // chcp 65001, while `dir /o` sorts per directory and not globally.
+    .sort();
   return parseWorkspaceFileList(relative.join("\n"), options.maxFiles);
 }

@@ -93,13 +93,13 @@ describe("Windows workspace discovery", () => {
     maxFiles: 3,
   };
 
-  it("builds a cmd.exe command with no POSIX-only tools", () => {
+  it("builds a cmd.exe command that forces UTF-8 and uses no POSIX-only tools", () => {
     const command = buildWindowsWorkspaceFileListCommand(
       options,
       "C:\\Users\\me\\proj",
     );
     expect(command).toBe(
-      'dir /b /s /a:-d 2>nul | findstr /v /i /l /c:"\\\\node_modules\\\\" /c:"\\\\.git\\\\" /c:"\\\\src\\\\generated\\\\" | sort /M 65536',
+      'chcp 65001>nul & dir /b /s /a:-d 2>nul | findstr /v /i /l /c:"\\\\node_modules\\\\" /c:"\\\\.git\\\\" /c:"\\\\src\\\\generated\\\\"',
     );
     expect(command).not.toMatch(/head|\/dev\/null|^find /);
   });
@@ -132,7 +132,7 @@ describe("Windows workspace discovery", () => {
       "C:\\proj",
     );
     expect(command).toBe(
-      'dir /b /s /a:-d 2>nul | findstr /v /i /l /c:"\\\\ok\\\\" | sort /M 65536',
+      'chcp 65001>nul & dir /b /s /a:-d 2>nul | findstr /v /i /l /c:"\\\\ok\\\\"',
     );
   });
 
@@ -199,6 +199,40 @@ describe("Windows workspace discovery", () => {
         });
 
         expect(parsed.paths).toEqual(["README.md", "src/index.ts"]);
+      } finally {
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.runIf(process.platform === "win32")(
+    "preserves non-ASCII file names when executed via cmd.exe",
+    () => {
+      const tempDir = mkdtempSync(join(tmpdir(), "windows-unicode-"));
+      const unicodeName = "左曲柄齿轮_建模提示词.md";
+      try {
+        writeFileSync(join(tempDir, unicodeName), "fixture");
+        writeFileSync(join(tempDir, "plain.md"), "fixture");
+        const command = buildWindowsWorkspaceFileListCommand(
+          DEFAULT_FILE_DISCOVERY,
+          tempDir,
+        );
+        const stdout = execSync(command, {
+          cwd: tempDir,
+          shell: "cmd.exe",
+          encoding: "utf8",
+        });
+        const parsed = parseWindowsWorkspaceFileList(
+          stdout,
+          tempDir,
+          DEFAULT_FILE_DISCOVERY,
+        );
+        // Without forcing UTF-8 the GBK bytes decode to U+FFFD replacement
+        // characters, and piping through sort.exe drops trailing bytes of
+        // some UTF-8 sequences (the 0x8D of 词), so the displayed name (and
+        // its preview URL) break either way.
+        expect(parsed.paths).toEqual(["plain.md", unicodeName]);
+        expect(parsed.paths[1]).not.toContain("\uFFFD");
       } finally {
         rmSync(tempDir, { recursive: true, force: true });
       }
