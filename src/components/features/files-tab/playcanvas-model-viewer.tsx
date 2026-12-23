@@ -30,10 +30,12 @@ import {
   RENDERSTYLE_SOLID,
   RENDERSTYLE_WIREFRAME,
   StandardMaterial,
+  TONEMAP_ACES,
+  TONEMAP_LINEAR,
   Vec2,
   Vec3,
 } from "playcanvas";
-import type { Entity as PcEntity, GraphicsDevice, Texture } from "playcanvas";
+import type { Entity as PcEntity, GraphicsDevice } from "playcanvas";
 import { CameraControls } from "playcanvas/scripts/esm/camera-controls.mjs";
 import { Grid } from "playcanvas/scripts/esm/grid.mjs";
 import { ProceduralSky } from "playcanvas/scripts/esm/sky/procedural-sky.mjs";
@@ -118,22 +120,22 @@ const DEFAULT_METALNESS = 0.85;
 const DEFAULT_ROUGHNESS = 0.38;
 
 /** How a model is lit in the preview. */
-type LightingPreset = "unlit" | "metal" | "studio";
+type LightingPreset = "default" | "metal" | "studio";
 
-/** Toolbar order: the button cycles through these, starting from `unlit`. */
-const LIGHTING_ORDER: LightingPreset[] = ["unlit", "metal", "studio"];
+/** Toolbar order: the button cycles through these, starting from `default`. */
+const LIGHTING_ORDER: LightingPreset[] = ["default", "metal", "studio"];
 
 const LIGHTING_LABEL_KEYS: Record<LightingPreset, I18nKey> = {
-  unlit: I18nKey.MODEL_VIEWER$LIGHTING_FLAT,
+  default: I18nKey.MODEL_VIEWER$LIGHTING_DEFAULT,
   metal: I18nKey.MODEL_VIEWER$LIGHTING_METAL,
   studio: I18nKey.MODEL_VIEWER$LIGHTING_STUDIO,
 };
 
 interface LightingSettings {
-  /** `false` renders every material flat, with no lights or reflections at all. */
-  lit: boolean;
   /** Tone-mapping scale for the whole scene. */
   exposure: number;
+  /** Curve the camera maps the lit result through before it reaches the screen. */
+  toneMapping: number;
   /** Flat fill, so faces turned away from the key light are still readable. */
   ambient: [number, number, number];
   /** Sky brightness; `0` drops the skydome and the environment atlas. */
@@ -147,30 +149,40 @@ interface LightingSettings {
 }
 
 /**
- * The lit presets are tuned for metallic CAD parts. A high-metalness surface has
+ * Every preset is tuned for metallic CAD parts. A high-metalness surface has
  * almost no diffuse term, so it is drawn entirely by specular highlights and
  * environment reflections; a bright, uniform environment therefore washes the
  * geometry into a white blob — the reflections carry no direction and read as fog.
  *
- * Both lit presets instead push the sky dark and let shaped lamps supply the
+ * All three presets instead push the sky dark and let shaped lamps supply the
  * highlights: `metal` keeps a dim sky so the sun disc stays the one bright
  * reflection, and `studio` drops it further in favour of a three-lamp product
- * shot. `exposure` stays near 1 because PlayCanvas defaults to linear tone
- * mapping, unlike the ACES curve that makes a brighter exposure read safely.
+ * shot.
+ *
+ * `default` — the look a preview opens with — replaces the old flat shading with
+ * the reference three.js viewer's rig: a 1.0 key from above the front-right, a
+ * 0.35 fill behind the part and a 0.2 bounce under it, over a dark sky instead of
+ * the reference's black environment box with its bright overhead emitter, and
+ * with a single flat `ambient` standing in for that viewer's ambient plus
+ * hemisphere pair. It also renders through the reference's ACES curve, and that
+ * is what lets it carry the reference's `exposure` of 1.35: the curve lifts the
+ * mid-tones and rolls the speculars off softly instead of clipping them to
+ * white. `metal` and `studio` keep PlayCanvas' default linear mapping, so their
+ * `exposure` stays near 1.
  */
 const LIGHTING_PRESETS: Record<LightingPreset, LightingSettings> = {
-  unlit: {
-    lit: false,
-    exposure: 1,
-    ambient: [0, 0, 0],
-    skyLuminance: 0,
-    sunIntensity: 0,
-    rimIntensity: 0,
-    bounceIntensity: 0,
+  default: {
+    exposure: 1.35,
+    toneMapping: TONEMAP_ACES,
+    ambient: [0.34, 0.34, 0.38],
+    skyLuminance: 0.14,
+    sunIntensity: 1,
+    rimIntensity: 0.35,
+    bounceIntensity: 0.2,
   },
   metal: {
-    lit: true,
     exposure: 1.12,
+    toneMapping: TONEMAP_LINEAR,
     ambient: [0.16, 0.18, 0.22],
     skyLuminance: 0.26,
     sunIntensity: 0.9,
@@ -178,8 +190,8 @@ const LIGHTING_PRESETS: Record<LightingPreset, LightingSettings> = {
     bounceIntensity: 0.2,
   },
   studio: {
-    lit: true,
     exposure: 1.15,
+    toneMapping: TONEMAP_LINEAR,
     ambient: [0.34, 0.34, 0.38],
     skyLuminance: 0.12,
     sunIntensity: 1,
@@ -385,72 +397,12 @@ function applyClipping(root: PcEntity, clipPlanes: Plane[] | null): void {
   }
 }
 
-/** Base-color values a material had before it was converted to unlit. */
-interface UnlitBackup {
-  useSkybox: boolean;
-  diffuse: Color;
-  diffuseMap: Texture | null;
-  emissive: Color;
-  emissiveMap: Texture | null;
-}
-
-/** Kept outside the material so a shared glTF material is only converted once. */
-const unlitBackups = new WeakMap<StandardMaterial, UnlitBackup>();
-
-/**
- * Switches every material below `root` between flat color and the lit path.
- *
- * Unlit reuses the engine's own `KHR_materials_unlit` recipe: once lighting is
- * off the shader drops the diffuse term completely, so the base color has to be
- * handed to `emissive` (with its map) before `diffuse` is cleared, and `useSkybox`
- * has to go off or the environment atlas would still add reflections. What the
- * conversion takes away is stored in `unlitBackups` so switching back restores an
- * authored glTF material exactly as the file described it.
- */
-function applyLighting(root: PcEntity, lit: boolean): void {
-  for (const render of root.findComponents("render")) {
-    for (const instance of render.meshInstances) {
-      const material = instance.material;
-      if (!(material instanceof StandardMaterial)) continue;
-      const backup = unlitBackups.get(material);
-      if (lit) {
-        if (!backup) continue;
-        unlitBackups.delete(material);
-        material.useLighting = true;
-        material.useSkybox = backup.useSkybox;
-        material.diffuse.copy(backup.diffuse);
-        material.diffuseMap = backup.diffuseMap;
-        material.emissive.copy(backup.emissive);
-        material.emissiveMap = backup.emissiveMap;
-      } else if (!backup && material.useLighting) {
-        // A glTF that declares KHR_materials_unlit is already flat; its base
-        // color lives in `emissive`, so re-running the recipe would blank it.
-        unlitBackups.set(material, {
-          useSkybox: material.useSkybox,
-          diffuse: material.diffuse.clone(),
-          diffuseMap: material.diffuseMap,
-          emissive: material.emissive.clone(),
-          emissiveMap: material.emissiveMap,
-        });
-        material.emissive.copy(material.diffuse);
-        material.emissiveMap = material.diffuseMap;
-        material.diffuse.set(1, 1, 1);
-        material.diffuseMap = null;
-        material.useLighting = false;
-        material.useSkybox = false;
-      }
-      material.update();
-    }
-  }
-}
-
 interface ModelContentProps {
   format: ModelFormat;
   url: string;
   color?: string;
   metalness?: number;
   roughness?: number;
-  lighting: LightingPreset;
   wireframe: boolean;
   clipPlanes: Plane[] | null;
   onReady: () => void;
@@ -460,8 +412,8 @@ interface ModelContentProps {
 
 /**
  * Builds the model hierarchy for the chosen format, centers and scales it into
- * the viewer's 2.2-unit frame and keeps the lighting/wireframe/section-plane
- * state applied to whichever render components the format produced.
+ * the viewer's 2.2-unit frame and keeps the wireframe/section-plane state
+ * applied to whichever render components the format produced.
  */
 function ModelContent({
   format,
@@ -469,7 +421,6 @@ function ModelContent({
   color,
   metalness,
   roughness,
-  lighting,
   wireframe,
   clipPlanes,
   onReady,
@@ -568,11 +519,6 @@ function ModelContent({
     );
     entity.setLocalScale(fit.scale, fit.scale, fit.scale);
   }, [fit]);
-
-  useEffect(() => {
-    const entity = entityRef.current;
-    if (entity && ready) applyLighting(entity, LIGHTING_PRESETS[lighting].lit);
-  }, [ready, lighting]);
 
   useEffect(() => {
     const entity = entityRef.current;
@@ -731,7 +677,13 @@ const Scene = forwardRef<ViewerHandle, SceneProps>(function Scene(
   return (
     <>
       <Entity ref={cameraRef} name="camera">
-        <Camera fov={45} nearClip={0.02} farClip={200} clearColor="#4a5568" />
+        <Camera
+          fov={45}
+          nearClip={0.02}
+          farClip={200}
+          clearColor="#4a5568"
+          toneMapping={preset.toneMapping}
+        />
         <Script
           ref={controlsRef}
           script={CameraControls}
@@ -746,9 +698,10 @@ const Scene = forwardRef<ViewerHandle, SceneProps>(function Scene(
           to reflect without fetching an external HDR. Its luminance is kept well
           below the key light on purpose: a bright sky reflects almost equally off
           every face, which reads as fog over a metal part, whereas a dim sky leaves
-          the sun disc as the single sharp reflection. An unlit preset leaves the
-          entity out entirely — destroying the script drops the atlas and the
-          skydome, which returns the camera's clear color as the backdrop. */}
+          the sun disc as the single sharp reflection. A preset with `0` luminance
+          leaves the entity out entirely — destroying the script drops the atlas
+          and the skydome, which returns the camera's clear color as the
+          backdrop. */}
       {preset.skyLuminance > 0 && (
         <Entity name="sky">
           <Script script={ProceduralSky} luminance={preset.skyLuminance} />
@@ -793,7 +746,6 @@ const Scene = forwardRef<ViewerHandle, SceneProps>(function Scene(
         color={color}
         metalness={metalness}
         roughness={roughness}
-        lighting={lighting}
         wireframe={wireframe}
         clipPlanes={clipPlanes}
         onReady={onReady}
@@ -852,7 +804,7 @@ export function ModelViewer({
   const wrapRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ViewerHandle>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [lighting, setLighting] = useState<LightingPreset>("unlit");
+  const [lighting, setLighting] = useState<LightingPreset>("default");
   const [wireframe, setWireframe] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -981,8 +933,9 @@ export function ModelViewer({
           label={t(I18nKey.MODEL_VIEWER$LIGHTING, {
             preset: t(LIGHTING_LABEL_KEYS[lighting]),
           })}
-          // Only the lit presets read as "on"; unlit is the plain default look.
-          active={lighting !== "unlit"}
+          // Every preset is a lit look, so the button stays engaged and just
+          // cycles through them.
+          active
           onClick={cycleLighting}
         >
           {t(LIGHTING_LABEL_KEYS[lighting])}

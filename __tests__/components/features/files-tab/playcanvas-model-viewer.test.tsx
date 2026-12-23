@@ -66,7 +66,7 @@ describe("ModelViewer", () => {
     });
   });
 
-  it("shows the model unlit by default and cycles the lighting presets", async () => {
+  it("shows the model lit by default and cycles the lighting presets", async () => {
     const view = render(<ModelViewer url="/workspace/part.stl" />);
     await waitFor(() =>
       expect(view.queryByTestId("loading-spinner")).toBeNull(),
@@ -74,9 +74,11 @@ describe("ModelViewer", () => {
 
     const button = view.getByRole("button", { name: "MODEL_VIEWER$LIGHTING" });
 
-    // No lights, no environment reflections until the caller asks for them.
-    expect(button).toHaveTextContent("MODEL_VIEWER$LIGHTING_FLAT");
-    expect(button).toHaveAttribute("aria-pressed", "false");
+    // The preview opens on the `default` preset, lit like the reference
+    // three.js viewer, so a part is readable without anyone touching the
+    // toolbar.
+    expect(button).toHaveTextContent("MODEL_VIEWER$LIGHTING_DEFAULT");
+    expect(button).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(button);
     expect(button).toHaveTextContent("MODEL_VIEWER$LIGHTING_METAL");
@@ -84,10 +86,11 @@ describe("ModelViewer", () => {
 
     fireEvent.click(button);
     expect(button).toHaveTextContent("MODEL_VIEWER$LIGHTING_STUDIO");
+    expect(button).toHaveAttribute("aria-pressed", "true");
 
     // The last preset wraps back to the default instead of dead-ending.
     fireEvent.click(button);
-    expect(button).toHaveTextContent("MODEL_VIEWER$LIGHTING_FLAT");
-    expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(button).toHaveTextContent("MODEL_VIEWER$LIGHTING_DEFAULT");
+    expect(button).toHaveAttribute("aria-pressed", "true");
   });
 });
