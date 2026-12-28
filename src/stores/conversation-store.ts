@@ -8,6 +8,7 @@ import {
 export type BuiltInConversationTab =
   | "files"
   | "commits"
+  | "modelparams"
   | "browser"
   | "terminal"
   | "planner"

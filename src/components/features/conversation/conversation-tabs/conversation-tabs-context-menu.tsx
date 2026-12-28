@@ -17,6 +17,7 @@ import {
   Gauge,
   Globe,
   ListTodo,
+  SlidersHorizontal,
   SquareChevronRight,
 } from "lucide-react";
 import { LuFileDiff } from "react-icons/lu";
@@ -132,6 +133,11 @@ export function ConversationTabsContextMenu({
       tab: "commits",
       icon: LuFileDiff,
       i18nKey: I18nKey.DIFF_VIEWER$COMMITS,
+    },
+    {
+      tab: "modelparams",
+      icon: SlidersHorizontal,
+      i18nKey: I18nKey.MODEL_PARAMS$TAB_LABEL,
     },
     {
       tab: "terminal",

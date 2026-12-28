@@ -13,6 +13,7 @@ import {
   Gauge,
   Globe,
   ListTodo,
+  SlidersHorizontal,
   SquareChevronRight,
 } from "lucide-react";
 import { LuFileDiff } from "react-icons/lu";
@@ -120,6 +121,15 @@ export function ConversationTabs({
       tooltipContent: t(CONVERSATION_TAB_LABEL_KEYS.commits),
       tooltipAriaLabel: t(CONVERSATION_TAB_LABEL_KEYS.commits),
       label: t(CONVERSATION_TAB_LABEL_KEYS.commits),
+    },
+    {
+      tabValue: "modelparams",
+      isActive: isTabActive("modelparams"),
+      icon: SlidersHorizontal,
+      onClick: () => selectTab("modelparams"),
+      tooltipContent: t(CONVERSATION_TAB_LABEL_KEYS.modelparams),
+      tooltipAriaLabel: t(CONVERSATION_TAB_LABEL_KEYS.modelparams),
+      label: t(CONVERSATION_TAB_LABEL_KEYS.modelparams),
     },
     {
       tabValue: "planner",

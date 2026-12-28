@@ -27,6 +27,7 @@ export const CONVERSATION_TAB_LABEL_KEYS: Record<
 > = {
   files: I18nKey.COMMON$FILES,
   commits: I18nKey.DIFF_VIEWER$COMMITS,
+  modelparams: I18nKey.MODEL_PARAMS$TAB_LABEL,
   planner: I18nKey.COMMON$PLANNER,
   tasklist: I18nKey.COMMON$TASK_LIST,
   terminal: I18nKey.COMMON$TERMINAL,

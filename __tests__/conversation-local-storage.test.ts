@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { CONVERSATION_TAB_LABEL_KEYS } from "#/components/features/conversation/conversation-tabs/conversation-tab-ids";
 import {
   clearConversationLocalStorage,
   clearConfirmedConversationDraft,
@@ -271,6 +272,26 @@ describe("conversation localStorage utilities", () => {
       const state = getConversationState(conversationId);
 
       expect(state.selectedTab).toBe("files");
+    });
+
+    it("keeps every labelled built-in tab across a reload", () => {
+      // A newly added built-in tab must be whitelisted by the reader too,
+      // otherwise its selected/pinned state silently resets on refresh.
+      for (const tab of Object.keys(CONVERSATION_TAB_LABEL_KEYS)) {
+        // Arrange
+        const conversationId = `conv-${tab}`;
+        localStorage.setItem(
+          `${LOCAL_STORAGE_KEYS.CONVERSATION_STATE}-${conversationId}`,
+          JSON.stringify({ selectedTab: tab, unpinnedTabs: [tab] }),
+        );
+
+        // Act
+        const state = getConversationState(conversationId);
+
+        // Assert
+        expect(state.selectedTab).toBe(tab);
+        expect(state.unpinnedTabs).toEqual([tab]);
+      }
     });
 
     it("keeps an App panel tab, selected or unpinned, across a reload", () => {
