@@ -17,6 +17,13 @@ export type ParameterValue = ParameterScalar | ParameterScalar[];
 export type ParameterType =
   "string" | "number" | "boolean" | "string[]" | "number[]" | "boolean[]";
 
+/**
+ * Confirmation state the agent records per parameter. `missing` means the
+ * value is not known yet: the file stores `null` and the panel falls back to
+ * the recommended `defaultValue` until the reader confirms it.
+ */
+export type ParameterStatus = "conformed" | "unconformed" | "missing";
+
 export interface ParameterRange {
   min?: number;
   max?: number;
@@ -39,6 +46,10 @@ export interface Parameter {
   description?: string;
   /** Optional: parameters sharing a group render under one heading. */
   group?: string;
+  /** Optional: the agent's confirmation state; `missing` marks a guess. */
+  status?: ParameterStatus;
+  /** Optional: the agent's open question, surfaced while unconfirmed. */
+  question?: string;
   range?: ParameterRange;
   options?: ParameterOption[];
 }
@@ -100,6 +111,17 @@ function asType(value: unknown): ParameterType | undefined {
   }
 }
 
+function asStatus(value: unknown): ParameterStatus | undefined {
+  switch (value) {
+    case "conformed":
+    case "unconformed":
+    case "missing":
+      return value;
+    default:
+      return undefined;
+  }
+}
+
 /** Numeric range bounds; a non-finite bound is dropped rather than guessed. */
 function asRange(value: unknown): ParameterRange | undefined {
   const record = asRecord(value);
@@ -154,7 +176,9 @@ function asParameter(entry: unknown): Parameter | null {
   const value = asValue(record.value);
   const defaultValue = asValue(record.defaultValue);
   // A missing `value` falls back to the declared default so the panel still
-  // shows something editable; an entry with neither is not a parameter.
+  // shows something editable; a `status: "missing"` entry relies on exactly
+  // this (the file stores `null` plus the recommended default). An entry with
+  // neither a value nor a default is not a parameter.
   const resolvedValue = value ?? defaultValue;
   if (resolvedValue === undefined) return null;
 
@@ -166,6 +190,11 @@ function asParameter(entry: unknown): Parameter | null {
   const group = typeof record.group === "string" ? record.group : undefined;
   const description =
     typeof record.description === "string" ? record.description : undefined;
+  const status = asStatus(record.status);
+  const question =
+    typeof record.question === "string" && record.question
+      ? record.question
+      : undefined;
   const range = asRange(record.range);
   const options = asOptions(record.options);
 
@@ -176,6 +205,8 @@ function asParameter(entry: unknown): Parameter | null {
     defaultValue: defaultValue ?? resolvedValue,
     type,
     ...(group ? { group } : {}),
+    ...(status ? { status } : {}),
+    ...(question ? { question } : {}),
     ...(description ? { description } : {}),
     ...(range ? { range } : {}),
     ...(options ? { options } : {}),
@@ -253,6 +284,31 @@ export function isParameterDirty(param: Parameter): boolean {
 /** Any edited value that would need writing back before a rebuild. */
 export function hasDirtyParameters(parameters: Parameter[]): boolean {
   return parameters.some(isParameterDirty);
+}
+
+/**
+ * The agent marked this value as not yet settled: `missing` (only the
+ * recommended `defaultValue` exists) or `unconformed` (a candidate whose basis
+ * is unverified). Both carry a `question` and render a "to confirm" badge.
+ */
+export function isParameterUnconfirmed(param: Parameter): boolean {
+  return param.status === "missing" || param.status === "unconformed";
+}
+
+/**
+ * A required value the agent could not determine: the file stores `null` and
+ * the panel shows the recommended `defaultValue` until the reader confirms it.
+ */
+export function isParameterMissing(param: Parameter): boolean {
+  return param.status === "missing";
+}
+
+/**
+ * A `missing` entry still needs its recommended value written back, so it
+ * enables Apply even though `value === defaultValue` reads as unchanged.
+ */
+export function hasMissingParameters(parameters: Parameter[]): boolean {
+  return parameters.some(isParameterMissing);
 }
 
 export interface ParameterGroup {

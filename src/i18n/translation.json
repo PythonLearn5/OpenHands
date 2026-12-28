@@ -20105,6 +20105,24 @@
     "ca": "Sense grup",
     "id": "Tanpa grup"
   },
+  "MODEL_PARAMS$UNCONFIRMED_BADGE": {
+    "en": "To confirm",
+    "ja": "要確認",
+    "zh-CN": "待确认",
+    "zh-TW": "待確認",
+    "ko-KR": "확인 필요",
+    "no": "Til bekreftelse",
+    "it": "Da confermare",
+    "pt": "A confirmar",
+    "es": "Por confirmar",
+    "ar": "بحاجة إلى تأكيد",
+    "fr": "À confirmer",
+    "tr": "Onaylanacak",
+    "de": "Zu bestätigen",
+    "uk": "Потрібне підтвердження",
+    "ca": "Per confirmar",
+    "id": "Perlu dikonfirmasi"
+  },
   "FILES$NO_FILE_SELECTED": {
     "en": "Select a file to view its contents",
     "ja": "内容を表示するファイルを選択してください",

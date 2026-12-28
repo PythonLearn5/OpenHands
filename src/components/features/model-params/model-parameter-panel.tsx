@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert } from "lucide-react";
 
 import { ParameterInput } from "#/components/features/model-params/parameter-input";
 import { useApplyModelParameters } from "#/hooks/mutation/use-apply-model-parameters";
@@ -11,7 +11,9 @@ import {
   type ParameterValue,
   groupParameters,
   hasDirtyParameters,
+  hasMissingParameters,
   isParameterDirty,
+  isParameterUnconfirmed,
   serializeParametersJson,
 } from "#/utils/model-parameters";
 import {
@@ -22,6 +24,7 @@ import {
   formControlButtonClassName,
   formControlTransitionClassName,
 } from "#/utils/form-control-classes";
+import { statusToneBadgeClassName } from "#/utils/status-tone-classes";
 import { cn } from "#/utils/utils";
 import RefreshIcon from "#/icons/u-refresh.svg?react";
 
@@ -77,7 +80,10 @@ export function ModelParameterPanel({
   }, [parsed]);
 
   const dirtyCount = parameters.filter(isParameterDirty).length;
-  const canApply = hasDirtyParameters(parameters);
+  // A `missing` entry is not "dirty" (the panel falls back to its recommended
+  // default), but the reader still has to write that recommendation back.
+  const canApply =
+    hasDirtyParameters(parameters) || hasMissingParameters(parameters);
   const ungroupedLabel = t(I18nKey.MODEL_PARAMS$UNGROUPED);
   const activeSection =
     sections.find((section) => sectionKey(section.group) === selectedSection) ??
@@ -190,11 +196,29 @@ export function ModelParameterPanel({
                 activeSection.parameters.map((parameter) => (
                   <div key={parameter.name} className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="min-w-0 truncate text-sm text-contrast"
-                        title={parameter.displayName}
-                      >
-                        {parameter.displayName}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="min-w-0 truncate text-sm text-contrast"
+                          title={parameter.displayName}
+                        >
+                          {parameter.displayName}
+                        </span>
+                        {isParameterUnconfirmed(parameter) && (
+                          <span
+                            data-testid={`model-param-unconfirmed-${parameter.name}`}
+                            className={cn(
+                              "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-medium leading-4",
+                              statusToneBadgeClassName.warning,
+                              "dark:bg-warning/15 dark:text-warning",
+                            )}
+                          >
+                            <CircleAlert
+                              className="size-3"
+                              aria-hidden="true"
+                            />
+                            {t(I18nKey.MODEL_PARAMS$UNCONFIRMED_BADGE)}
+                          </span>
+                        )}
                       </span>
                       {isParameterDirty(parameter) && (
                         <button
@@ -220,11 +244,16 @@ export function ModelParameterPanel({
                       disabled={apply.isPending}
                       onValueChange={handleValueChange}
                     />
-                    {parameter.description && (
-                      <p className="text-xs leading-relaxed text-muted">
-                        {parameter.description}
+                    {parameter.question || parameter.description ? (
+                      <p
+                        data-testid={`model-param-note-${parameter.name}`}
+                        className="text-xs leading-relaxed text-muted"
+                      >
+                        {[parameter.question, parameter.description]
+                          .filter((text): text is string => Boolean(text))
+                          .join(" ")}
                       </p>
-                    )}
+                    ) : null}
                   </div>
                 ))}
             </div>

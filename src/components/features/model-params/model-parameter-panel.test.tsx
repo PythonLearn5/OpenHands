@@ -60,6 +60,33 @@ function renderPanel() {
   );
 }
 
+/** The agent could not determine this value: only a recommendation exists. */
+const MISSING_FILE = JSON.stringify({
+  drawing_number: "A01",
+  parameters: [
+    {
+      name: "f02_depth",
+      displayName: "孔深",
+      group: "F02 顶面盲孔",
+      type: "number",
+      value: null,
+      defaultValue: 4,
+      status: "missing",
+      question: "从 F01 顶面量起的孔深是多少？",
+      description: "推荐值 4 mm，建模时按此值绘图",
+    },
+  ],
+});
+
+function renderMissingPanel() {
+  return render(
+    <ModelParameterPanel
+      relativePath={RELATIVE_PATH}
+      parsed={parseParametersJson(MISSING_FILE)}
+    />,
+  );
+}
+
 const applyButton = () => screen.getByTestId("model-params-apply");
 const diameterInput = () => screen.getAllByRole("spinbutton")[0];
 
@@ -171,5 +198,40 @@ describe("ModelParameterPanel", () => {
     expect(diameterInput()).toHaveValue(80);
     expect(applyButton()).toBeDisabled();
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("marks a missing parameter, shows its question and enables confirming it", () => {
+    // Arrange & Act
+    renderMissingPanel();
+
+    // Assert: the recommendation is shown even though value === default
+    expect(screen.getByRole("spinbutton")).toHaveValue(4);
+    expect(
+      screen.getByTestId("model-param-unconfirmed-f02_depth"),
+    ).toBeInTheDocument();
+    // The question shares the one description line so the row matches the rest.
+    expect(screen.getByTestId("model-param-note-f02_depth")).toHaveTextContent(
+      "从 F01 顶面量起的孔深是多少？",
+    );
+    expect(screen.getByTestId("model-param-note-f02_depth")).toHaveTextContent(
+      "推荐值 4 mm，建模时按此值绘图",
+    );
+    expect(applyButton()).toBeEnabled();
+  });
+
+  it("writes the reader's confirmation into the missing value on apply", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    renderMissingPanel();
+
+    // Act
+    await user.clear(screen.getByRole("spinbutton"));
+    await user.type(screen.getByRole("spinbutton"), "5");
+    await user.click(applyButton());
+
+    // Assert
+    expect(mutate).toHaveBeenCalledTimes(1);
+    const [variables] = mutate.mock.calls[0];
+    expect(JSON.parse(variables.json).parameters[0].value).toBe(5);
   });
 });
