@@ -51,13 +51,17 @@ const PARAMETER_FILE = JSON.stringify({
   ],
 });
 
-function renderPanel() {
+function renderFile(json: string) {
   return render(
     <ModelParameterPanel
       relativePath={RELATIVE_PATH}
-      parsed={parseParametersJson(PARAMETER_FILE)}
+      parsed={parseParametersJson(json)}
     />,
   );
+}
+
+function renderPanel() {
+  return renderFile(PARAMETER_FILE);
 }
 
 /** The agent could not determine this value: only a recommendation exists. */
@@ -78,14 +82,46 @@ const MISSING_FILE = JSON.stringify({
   ],
 });
 
+/** A ledger whose group title (`"<id> <name>"`) resolves to a `features[]` entry. */
+const FEATURE_FILE = JSON.stringify({
+  drawing_number: "A01",
+  features: [
+    {
+      id: "F01",
+      name: "长方体基体",
+      description: "以草图矩形拉伸 40 mm 形成的基体。",
+    },
+  ],
+  parameters: [
+    {
+      name: "length",
+      displayName: "长度",
+      group: "F01 长方体基体",
+      type: "number",
+      value: 40,
+      defaultValue: 40,
+    },
+  ],
+});
+
 function renderMissingPanel() {
-  return render(
-    <ModelParameterPanel
-      relativePath={RELATIVE_PATH}
-      parsed={parseParametersJson(MISSING_FILE)}
-    />,
-  );
+  return renderFile(MISSING_FILE);
 }
+
+/** The agent recorded a value but nobody has confirmed it yet. */
+const UNCONFIRMED_FILE = JSON.stringify({
+  drawing_number: "A01",
+  parameters: [
+    {
+      name: "rib_height",
+      displayName: "加强筋高度",
+      type: "number",
+      value: 6,
+      defaultValue: 6,
+      status: "unconformed",
+    },
+  ],
+});
 
 const applyButton = () => screen.getByTestId("model-params-apply");
 const diameterInput = () => screen.getAllByRole("spinbutton")[0];
@@ -114,6 +150,10 @@ describe("ModelParameterPanel", () => {
     expect(screen.queryByText("材料")).not.toBeInTheDocument();
     expect(navBubble("主体")).toHaveAttribute("aria-current", "true");
     expect(navBubble("")).toBeInTheDocument();
+    // A group that is not a `features[]` entry carries no long-form prose.
+    expect(
+      screen.queryByTestId("model-param-feature-description"),
+    ).not.toBeInTheDocument();
     expect(applyButton()).toBeDisabled();
   });
 
@@ -135,7 +175,27 @@ describe("ModelParameterPanel", () => {
     expect(navBubble("主体")).not.toHaveAttribute("aria-current");
   });
 
-  it("folds the feature without dropping its edits from the applied ledger", async () => {
+  it("hides only a feature's description when the heading is folded", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    renderFile(FEATURE_FILE);
+
+    // Assert: the group title resolves to its `features[]` entry's prose
+    expect(
+      screen.getByTestId("model-param-feature-description"),
+    ).toHaveTextContent("以草图矩形拉伸 40 mm 形成的基体。");
+
+    // Act
+    await user.click(screen.getByTestId("model-param-section-toggle"));
+
+    // Assert: the prose collapses, the editable row stays
+    expect(
+      screen.queryByTestId("model-param-feature-description"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("spinbutton")).toBeInTheDocument();
+  });
+
+  it("keeps every parameter and its unsaved edit when the heading is folded", async () => {
     // Arrange
     const user = userEvent.setup();
     renderPanel();
@@ -144,8 +204,8 @@ describe("ModelParameterPanel", () => {
     // Act
     await user.click(screen.getByTestId("model-param-section-toggle"));
 
-    // Assert: the inputs are gone, the bubble carries the unsaved edit
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    // Assert: folding no longer drops the rows, so the edit is still applied
+    expect(diameterInput()).toHaveValue(120);
     expect(
       screen.getByTestId("model-param-nav-dirty-主体"),
     ).toBeInTheDocument();
@@ -206,9 +266,10 @@ describe("ModelParameterPanel", () => {
 
     // Assert: the recommendation is shown even though value === default
     expect(screen.getByRole("spinbutton")).toHaveValue(4);
+    // A missing value is a distinct state, not the generic "to confirm" one.
     expect(
       screen.getByTestId("model-param-unconfirmed-f02_depth"),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(I18nKey.MODEL_PARAMS$MISSING_BADGE);
     // The question shares the one description line so the row matches the rest.
     expect(screen.getByTestId("model-param-note-f02_depth")).toHaveTextContent(
       "从 F01 顶面量起的孔深是多少？",
@@ -233,5 +294,15 @@ describe("ModelParameterPanel", () => {
     expect(mutate).toHaveBeenCalledTimes(1);
     const [variables] = mutate.mock.calls[0];
     expect(JSON.parse(variables.json).parameters[0].value).toBe(5);
+  });
+
+  it("labels an unconformed value to confirm rather than missing", () => {
+    // Arrange & Act
+    renderFile(UNCONFIRMED_FILE);
+
+    // Assert
+    expect(
+      screen.getByTestId("model-param-unconfirmed-rib_height"),
+    ).toHaveTextContent(I18nKey.MODEL_PARAMS$UNCONFIRMED_BADGE);
   });
 });

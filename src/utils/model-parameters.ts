@@ -54,9 +54,22 @@ export interface Parameter {
   options?: ParameterOption[];
 }
 
+/**
+ * One entry of the ledger's flat `features` list. The panel only needs the
+ * long-form `description`; `id` and `name` are what the parameter `group`
+ * titles are built from (`"<id> <name>"`), so they resolve a section to its
+ * feature.
+ */
+export interface ModelFeature {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 /** A parsed file: the editable projection plus the untouched source document. */
 export interface ModelParametersDocument {
   parameters: Parameter[];
+  features: ModelFeature[];
   document: unknown;
 }
 
@@ -224,6 +237,31 @@ function findParameterEntries(document: unknown): unknown[] | null {
   return Array.isArray(entries) ? entries : null;
 }
 
+function asFeature(entry: unknown): ModelFeature | null {
+  const record = asRecord(entry);
+  if (!record) return null;
+  if (typeof record.id !== "string" || !record.id) return null;
+  if (typeof record.name !== "string" || !record.name) return null;
+  const description =
+    typeof record.description === "string" && record.description
+      ? record.description
+      : undefined;
+  return {
+    id: record.id,
+    name: record.name,
+    ...(description ? { description } : {}),
+  };
+}
+
+/** The ledger's flat feature list; entries without a description are kept too. */
+function findFeatures(document: unknown): ModelFeature[] {
+  const entries = asRecord(document)?.features;
+  if (!Array.isArray(entries)) return [];
+  return entries
+    .map(asFeature)
+    .filter((feature): feature is ModelFeature => feature !== null);
+}
+
 /**
  * Parse the JSON text of a `<图号>_参数.json` file.
  *
@@ -249,7 +287,7 @@ export function parseParametersJson(text: string): ModelParametersDocument {
     throw new Error("No usable parameter entries were found.");
   }
 
-  return { parameters, document };
+  return { parameters, features: findFeatures(document), document };
 }
 
 /**
@@ -339,6 +377,21 @@ export function groupParameters(parameters: Parameter[]): ParameterGroup[] {
   });
 
   return groups;
+}
+
+/**
+ * The long-form description the ledger records for one feature group. Group
+ * titles follow the `"<id> <name>"` convention, so a real feature heading
+ * resolves to its `features[]` entry while a non-feature group (such as a
+ * shared "制造" bucket) resolves to nothing.
+ */
+export function featureDescriptionFor(
+  features: ModelFeature[],
+  group: string | undefined,
+): string | undefined {
+  if (!group) return undefined;
+  return features.find((feature) => `${feature.id} ${feature.name}` === group)
+    ?.description;
 }
 
 /** Clamp a numeric edit into the declared range, if any. */
